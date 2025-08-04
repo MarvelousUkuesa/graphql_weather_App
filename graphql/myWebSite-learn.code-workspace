@@ -1,0 +1,13 @@
+{
+  "folders": [
+	{
+		"path": "../../myWebSite-learn"
+	},
+	{
+		"path": ".."
+	}
+],
+  "settings": {
+    "liveServer.settings.multiRootWorkspaceName": "myWebSite-learn"
+  }
+}

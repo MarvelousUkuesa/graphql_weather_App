@@ -1,0 +1,12 @@
+type Weather {
+  temperature: Float!
+  description: String!
+  humidity: Int!
+  windSpeed: Float!
+  icon: String!
+}
+
+type Query {
+  getWeather(city: String!): Weather
+  getWeatherByCoords(lat: Float!, lon: Float!): Weather
+}

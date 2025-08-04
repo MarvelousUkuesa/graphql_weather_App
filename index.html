@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GraphQL Weather API Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      .weather-card {
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+    </style>
+  </head>
+  <body
+    class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 flex items-center justify-center min-h-screen p-4"
+  >
+    <div class="w-full max-w-md mx-auto">
+      <h1
+        class="text-3xl font-bold text-center mb-6 text-gray-900 dark:text-white"
+      >
+        Weather API Tester
+      </h1>
+
+      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 mb-6">
+        <div class="mb-4">
+          <label for="city" class="block text-sm font-medium mb-2"
+            >City Name</label
+          >
+          <div class="flex">
+            <input
+              type="text"
+              id="city"
+              class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-l-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              placeholder="e.g., London"
+            />
+            <button
+              id="getWeatherByCityBtn"
+              class="bg-blue-600 text-white px-4 py-2 rounded-r-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+            >
+              Search
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="coords" class="block text-sm font-medium mb-2"
+            >Coordinates (Lat, Lon)</label
+          >
+          <div class="flex">
+            <input
+              type="text"
+              id="coords"
+              class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-l-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              placeholder="e.g., 48.85, 2.35"
+            />
+            <button
+              id="getWeatherByCoordsBtn"
+              class="bg-green-600 text-white px-4 py-2 rounded-r-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+            >
+              Search
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Display -->
+      <div
+        id="result-container"
+        class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 text-center"
+      >
+        <!-- Loading Spinner -->
+        <div id="loader" class="hidden">
+          <svg
+            class="animate-spin h-8 w-8 text-blue-500 mx-auto"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"
+            ></circle>
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            ></path>
+          </svg>
+          <p class="mt-2 text-sm">Fetching weather...</p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error-message" class="hidden text-red-500"></div>
+
+        <!-- Weather Card -->
+        <div id="weather-card" class="hidden">
+          <img
+            id="weather-icon"
+            src=""
+            alt="Weather icon"
+            class="mx-auto h-20 w-20"
+          />
+          <p id="weather-description" class="text-xl capitalize mt-2"></p>
+          <h2 id="weather-temp" class="text-5xl font-bold my-2"></h2>
+          <div class="flex justify-around mt-4 text-sm">
+            <div>
+              <p class="font-semibold">Humidity</p>
+              <p id="weather-humidity"></p>
+            </div>
+            <div>
+              <p class="font-semibold">Wind Speed</p>
+              <p id="weather-wind"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Initial Message -->
+        <div id="initial-message">
+          <p>Enter a city or coordinates to get the weather.</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // --- CONFIGURATION ---
+      // Replace with your actual API URL and Key from the CDK deployment output
+      const API_URL =
+        "https://3hfclhl4ljdk3n2zupbx6r2d5a.appsync-api.eu-central-1.amazonaws.com/graphql";
+      const API_KEY = "da2-rxb4a7jwqvg3dg3okm57t7d43e";
+
+      // --- DOM ELEMENTS ---
+      const cityInput = document.getElementById("city");
+      const coordsInput = document.getElementById("coords");
+      const getWeatherByCityBtn = document.getElementById(
+        "getWeatherByCityBtn"
+      );
+      const getWeatherByCoordsBtn = document.getElementById(
+        "getWeatherByCoordsBtn"
+      );
+      const resultContainer = document.getElementById("result-container");
+      const loader = document.getElementById("loader");
+      const errorMessage = document.getElementById("error-message");
+      const weatherCard = document.getElementById("weather-card");
+      const initialMessage = document.getElementById("initial-message");
+
+      // --- UI UPDATE FUNCTIONS ---
+      function showLoader() {
+        hideAll();
+        loader.classList.remove("hidden");
+      }
+
+      function showError(message) {
+        hideAll();
+        errorMessage.textContent = message;
+        errorMessage.classList.remove("hidden");
+      }
+
+      function showWeather(data) {
+        hideAll();
+        document.getElementById("weather-icon").src =
+          `https://openweathermap.org/img/wn/${data.icon}@2x.png`;
+        document.getElementById("weather-description").textContent =
+          data.description;
+        document.getElementById("weather-temp").textContent =
+          `${Math.round(data.temperature)}°C`;
+        document.getElementById("weather-humidity").textContent =
+          `${data.humidity}%`;
+        document.getElementById("weather-wind").textContent =
+          `${data.windSpeed} m/s`;
+        weatherCard.classList.remove("hidden");
+      }
+
+      function hideAll() {
+        loader.classList.add("hidden");
+        errorMessage.classList.add("hidden");
+        weatherCard.classList.add("hidden");
+        initialMessage.classList.add("hidden");
+      }
+
+      // --- API CALL LOGIC ---
+      async function fetchWeather(query, variables, operationName) {
+        showLoader();
+
+        try {
+          const response = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": API_KEY,
+            },
+            body: JSON.stringify({
+              query: query,
+              variables: variables,
+              operationName: operationName,
+            }),
+          });
+
+          const result = await response.json();
+
+          if (result.errors) {
+            // Handle GraphQL-level errors
+            console.error("GraphQL Errors:", result.errors);
+            showError(result.errors[0].message || "An error occurred.");
+          } else if (result.data) {
+            const weatherData =
+              result.data.getWeather || result.data.getWeatherByCoords;
+            if (weatherData) {
+              showWeather(weatherData);
+            } else {
+              showError("No weather data found for the specified location.");
+            }
+          } else {
+            throw new Error("Invalid response from server.");
+          }
+        } catch (error) {
+          console.error("Network or fetch error:", error);
+          showError(
+            "Failed to connect to the weather service. Please check your connection and API details."
+          );
+        }
+      }
+
+      // --- EVENT LISTENERS ---
+      getWeatherByCityBtn.addEventListener("click", () => {
+        const city = cityInput.value.trim();
+        if (!city) {
+          showError("Please enter a city name.");
+          return;
+        }
+        const query = `
+                query GetWeather($city: String!) {
+                    getWeather(city: $city) {
+                        temperature
+                        description
+                        humidity
+                        windSpeed
+                        icon
+                    }
+                }`;
+        fetchWeather(query, { city }, "GetWeather");
+      });
+
+      getWeatherByCoordsBtn.addEventListener("click", () => {
+        const coordsValue = coordsInput.value.trim();
+        if (!coordsValue || !coordsValue.includes(",")) {
+          showError('Please enter coordinates in "lat, lon" format.');
+          return;
+        }
+        const [latStr, lonStr] = coordsValue.split(",");
+        const lat = parseFloat(latStr);
+        const lon = parseFloat(lonStr);
+
+        if (isNaN(lat) || isNaN(lon)) {
+          showError("Invalid coordinate format. Please use numbers.");
+          return;
+        }
+
+        const query = `
+                query GetWeatherByCoords($lat: Float!, $lon: Float!) {
+                    getWeatherByCoords(lat: $lat, lon: $lon) {
+                        temperature
+                        description
+                        humidity
+                        windSpeed
+                        icon
+                    }
+                }`;
+        fetchWeather(query, { lat, lon }, "GetWeatherByCoords");
+      });
+    </script>
+  </body>
+</html>
